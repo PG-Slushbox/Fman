@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}FortiGate Manager{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">{% block head %}{% endblock %}</head>
+<body>
+{% if user %}<header><span class="brand">FortiGate Manager</span>
+<a href="/">Devices</a><a href="/onboard">Onboard</a><a href="/groups">Groups</a><a href="/objects">Object library</a>
+<form method="post" action="/logout"><button class="secondary">Sign out {{ user }}</button></form></header>{% endif %}
+<main>{% block body %}{% endblock %}</main></body></html>

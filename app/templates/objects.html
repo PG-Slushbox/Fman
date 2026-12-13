@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block body %}
+<h1>Global object library</h1><p class="muted">Objects here can be used by any device or group.</p>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<table><tr><th>Type</th><th>Name</th><th>Value</th><th>Comment</th><th></th></tr>{% for o in objects %}
+<tr><td>{{ o.kind }}</td><td>{{ o.name }}</td><td><code>{{ o.data.get('subnet') or o.data.get('fqdn') or (o.data.get('start-ip','') ~ (' - ' ~ o.data['end-ip'] if o.data.get('end-ip') else '')) or ('tcp ' ~ o.data['tcp-portrange'] if o.data.get('tcp-portrange') else '') or ('udp ' ~ o.data.get('udp-portrange','')) }}</code></td>
+<td>{{ o.comment }}</td><td><form method="post" action="/objects/{{ o.id }}/delete"><button class="secondary">Delete</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="muted">The library is empty.</td></tr>{% endfor %}</table>
+<div class="card" style="max-width:620px;margin-top:16px"><h2 style="margin-top:0">Add object</h2>
+<form method="post" action="/objects"><div class="grid2">
+<div><label>Type</label><select name="kind">{% for k, label in kinds.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+<div><label>Name</label><input name="name" required maxlength="79"></div>
+<div><label>Value <small>10.0.0.0/24, host.example.com, 10.0.0.1-10.0.0.9, or 443 / 8000-8100</small></label><input name="value" required></div>
+<div><label>Protocol <small>(services only)</small></label><select name="protocol"><option>tcp</option><option>udp</option></select></div>
+</div><label>Comment</label><input name="comment"><p><button>Add to library</button></p></form></div>
+{% endblock %}

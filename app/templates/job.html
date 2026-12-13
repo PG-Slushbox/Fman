@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block head %}{% if job.state in ("queued","running") %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{% block body %}
+<h1>Onboarding {{ job.mgmt_ip }} <span class="pill {{ job.state }}">{{ job.state }}</span></h1>
+<pre>{{ job.log or "Waiting to start..." }}</pre>
+{% if job.state == "done" %}<a class="btn" href="/devices/{{ job.device_id }}">Open device</a>
+{% elif job.state == "failed" %}<a class="btn" href="/onboard">Try again</a>{% endif %}
+{% endblock %}

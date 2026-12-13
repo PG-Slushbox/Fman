@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block body %}
+<h1>Onboard a FortiGate</h1>
+<div class="card" style="max-width:640px">
+<p class="muted">The manager logs in over SSH once with the account below, creates a REST API admin
+(<code>super_admin</code> profile, trusted host = this manager) and generates its API key. The password is used
+for this one login and is not stored.</p>
+<form method="post" action="/onboard" autocomplete="off">
+<div class="grid2">
+<div><label>FortiGate IP address</label><input name="mgmt_ip" required placeholder="192.168.1.99"></div>
+<div><label>SSH port</label><input name="ssh_port" type="number" value="22"></div>
+<div><label>Admin username</label><input name="username" required value="admin"></div>
+<div><label>Admin password</label><input name="password" type="password" required autocomplete="new-password"></div>
+<div><label>Display name <small>(optional, defaults to hostname)</small></label><input name="name"></div>
+<div><label>Group <small>(optional)</small></label><select name="group_id"><option value="">None, manage individually</option>
+{% for g in groups %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+</div>
+<label>Manager IP as the FortiGate sees it <small>(optional; blank = ask the FortiGate which IP our SSH session came from)</small></label>
+<input name="trusthost" value="{{ default_trusthost }}" placeholder="auto-detect, or e.g. 10.0.0.5 or 10.0.0.0/24">
+<p><button>Start onboarding</button></p></form></div>
+{% endblock %}

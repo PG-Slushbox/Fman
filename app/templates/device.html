@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block body %}
+<h1>{{ device.name }} <span class="pill {{ device.status }}">{{ device.status }}</span></h1>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<div class="card"><div class="grid2">
+<div><b>Management</b> {{ device.mgmt_ip }} (SSH {{ device.ssh_port }}, HTTPS {{ device.https_port }})<br>
+<b>Model</b> {{ device.model }}<br><b>Firmware</b> {{ device.firmware }} (tree {{ device.version_tree }})<br>
+<b>Serial</b> {{ device.serial }}<br><b>Hostname</b> {{ device.hostname }}</div>
+<div><b>API admin</b> {{ device.api_user }}<br><b>TLS cert pin</b> <code>{{ device.tls_cert_fp[:16] }}…</code><br>
+<b>SSH host key</b> <code>{{ device.ssh_host_key_fp[:24] }}…</code><br>
+<form method="post" action="/devices/{{ device.id }}/group" class="row" style="margin-top:8px"><b>Group</b>
+<select name="group_id" style="width:auto"><option value="">None</option>{% for g in groups %}
+<option value="{{ g.id }}" {% if device.group_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select>
+<button class="secondary">Save</button></form></div></div></div>
+
+<div class="row">
+<form method="post" action="/devices/{{ device.id }}/drift"><button>Check drift</button></form>
+<form method="post" action="/devices/{{ device.id }}/pull"><button class="secondary">Pull running config into manager</button></form>
+<form method="post" action="/devices/{{ device.id }}/push"><button class="secondary">Preview push of stored config</button></form>
+</div>
+
+{% if diffs %}<h2>Drift check</h2><table><tr><th>Section</th><th>State</th><th>Only on FortiGate</th><th>Only in manager</th><th>Different</th></tr>
+{% for d in diffs %}<tr><td><code>{{ d.path }}</code></td><td><span class="pill {{ 'in-sync' if d.in_sync else 'drift' }}">{{ 'in sync' if d.in_sync else 'drift' }}</span></td>
+<td>{{ d.added|join(', ') }}</td><td>{{ d.removed|join(', ') }}</td><td>{{ d.changed|join(', ') }}{% if d.singleton_changed %}settings differ{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+
+{% if plan is not none %}<h2>{{ "Pushed" if applied else "Push preview" }}</h2>
+{% if plan %}<table><tr><th>Action</th><th>Section</th><th>Entry</th></tr>{% for op, path, mkey, body in plan %}
+<tr><td>{{ op }}</td><td><code>{{ path }}</code></td><td>{{ mkey if mkey is not none else "(settings)" }}</td></tr>{% endfor %}</table>
+{% if not applied %}<form method="post" action="/devices/{{ device.id }}/push" class="row" style="margin-top:10px">
+<input type="hidden" name="confirm" value="1">{% if delete_extra %}<input type="hidden" name="delete_extra" value="1">{% endif %}
+<button>Apply {{ plan|length }} change(s) to the FortiGate</button></form>{% endif %}
+{% else %}<p>Nothing to push: the FortiGate already matches the stored configuration.</p>{% endif %}
+{% if not applied %}<form method="post" action="/devices/{{ device.id }}/push" style="margin-top:8px">
+<input type="hidden" name="delete_extra" value="1"><button class="secondary">Preview including deletes of entries the manager doesn't have</button></form>{% endif %}
+{% endif %}
+
+<h2>Config backups</h2><table><tr><th>Taken</th><th>Reason</th><th>Firmware</th><th></th></tr>
+{% for s in snaps %}<tr><td>{{ s.taken_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ s.reason }}</td><td>{{ s.firmware }}</td>
+<td><a href="/snapshots/{{ s.id }}">download</a></td></tr>{% endfor %}</table>
+<h2>Activity</h2><table><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr>
+{% for a in audit %}<tr><td>{{ a.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</table>
+{% endblock %}
