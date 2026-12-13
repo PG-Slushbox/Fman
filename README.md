@@ -17,6 +17,13 @@ docker compose up -d --build
 # open http://<host>:8000 and sign in with FGTMGR_ADMIN_USER / FGTMGR_ADMIN_PASSWORD
 ```
 
+If a value in `.env` contains `$`, `#`, spaces or quotes, wrap it in single quotes.
+The admin login is created from `.env` only on the first start. To reset it later:
+
+```bash
+docker compose exec app python -m app.manage reset-password
+```
+
 Put it behind an HTTPS reverse proxy for real use and keep `FGTMGR_SECURE_COOKIES=true`.
 Back up `FGTMGR_MASTER_KEY`: without it the stored API tokens cannot be decrypted.
 

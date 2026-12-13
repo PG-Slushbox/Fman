@@ -73,3 +73,23 @@ def test_object_library(client):
     client.post("/objects", data={"kind": "service", "name": "web-alt", "value": "8443", "protocol": "tcp"})
     r = client.get("/objects")
     assert "10.20.0.0 255.255.255.0" in r.text and "tcp 8443" in r.text
+
+
+def test_reset_password_cli(monkeypatch):
+    import io
+    from app import manage
+    monkeypatch.setattr("sys.stdin", io.StringIO("short\n"))
+    assert manage.main(["reset-password", "admin", "--password-stdin"]) == 1
+    monkeypatch.setattr("sys.stdin", io.StringIO("N3w'Pa$$ #word\n"))
+    assert manage.main(["reset-password", "admin", "--password-stdin"]) == 0
+    with TestClient(main.app) as c:
+        r = c.post("/login", data={"username": "admin", "password": "N3w'Pa$$ #word"}, follow_redirects=False)
+        assert r.status_code == 303
+        manage.reset_password("admin", "manager-pw")  # put the fixture password back
+
+
+def test_http_secure_cookie_warning(monkeypatch):
+    from dataclasses import replace
+    monkeypatch.setattr(main, "settings", replace(main.settings, secure_cookies=True))
+    with TestClient(main.app, base_url="http://testserver") as c:
+        assert "FGTMGR_SECURE_COOKIES" in c.get("/login").text

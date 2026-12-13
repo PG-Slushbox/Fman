@@ -58,6 +58,13 @@ async def lifespan(app: FastAPI):
                 raise RuntimeError("Set FGTMGR_ADMIN_PASSWORD to create the first manager admin")
             db.add(User(username=settings.admin_user, password_hash=hash_password(settings.admin_password)))
             db.commit()
+            log.warning("Created manager admin '%s' from FGTMGR_ADMIN_PASSWORD", settings.admin_user)
+        else:
+            u = db.query(User).filter_by(username=settings.admin_user).one_or_none()
+            if settings.admin_password and (u is None or not verify_password(settings.admin_password, u.password_hash)):
+                log.warning(
+                    "FGTMGR_ADMIN_USER/FGTMGR_ADMIN_PASSWORD do not match the stored admin. They are only used on "
+                    "the very first start. To reset: docker compose exec app python -m app.manage reset-password")
     yield
 
 
@@ -96,14 +103,25 @@ def render(request: Request, name: str, **ctx) -> HTMLResponse:
 # ---------------------------------------------------------------- auth
 @app.get("/login", response_class=HTMLResponse)
 def login_form(request: Request):
-    return render(request, "login.html", error=None)
+    return render(request, "login.html", error=None, cookie_warning=_cookie_warning(request))
+
+
+def _cookie_warning(request: Request) -> str | None:
+    """Secure cookies are never sent back over http://, so login would silently loop."""
+    if settings.secure_cookies and request.url.scheme == "http":
+        return ("This page was opened over http:// but FGTMGR_SECURE_COOKIES is true, so your browser "
+                "will not keep the login. Use HTTPS, or set FGTMGR_SECURE_COOKIES=false in .env and run "
+                "docker compose up -d.")
+    return None
 
 
 @app.post("/login")
 def login(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
     u = db.query(User).filter_by(username=username).one_or_none()
     if not u or not verify_password(password, u.password_hash):
-        return render(request, "login.html", error="Wrong username or password")
+        log.warning("Failed login for '%s'", username)
+        return render(request, "login.html", error="Wrong username or password",
+                      cookie_warning=_cookie_warning(request))
     request.session["user"] = u.username
     return RedirectResponse("/", status_code=303)
 
