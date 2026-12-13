@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block body %}
+<h1>Groups</h1><p class="muted">Members of a group share addresses, FQDNs, services and firewall policies.
+Interfaces, DNS and local admins stay per device.</p>
+<table><tr><th>Name</th><th>Description</th><th>Members</th></tr>{% for g in groups %}
+<tr><td>{{ g.name }}</td><td>{{ g.description }}</td><td>{% for d in g.devices %}<a href="/devices/{{ d.id }}">{{ d.name }}</a>{% if not loop.last %}, {% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td></tr>
+{% else %}<tr><td colspan="3" class="muted">No groups yet.</td></tr>{% endfor %}</table>
+<div class="card" style="max-width:520px;margin-top:16px"><h2 style="margin-top:0">New group</h2>
+<form method="post" action="/groups"><label>Name</label><input name="name" required><label>Description</label><input name="description">
+<p><button>Create group</button></p></form></div>
+{% endblock %}

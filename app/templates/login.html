@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<div class="card" style="max-width:380px;margin:80px auto">
+<h1>FortiGate Manager</h1>{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<form method="post" action="/login"><label>Username</label><input name="username" autofocus required>
+<label>Password</label><input name="password" type="password" required><p><button>Sign in</button></p></form></div>
+{% endblock %}

@@ -1,0 +1,19 @@
+:root{--bg:#f6f7f9;--fg:#1c2330;--muted:#5d6878;--line:#dde1e7;--acc:#c8102e;--ok:#1d7a46;--warn:#a45c00;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
+header{background:#1c2330;color:#fff;display:flex;align-items:center;gap:24px;padding:10px 24px}
+header a{color:#dfe5ee;text-decoration:none}header a:hover{color:#fff}header .brand{font-weight:600;color:#fff}
+header form{margin-left:auto}main{max-width:1100px;margin:24px auto;padding:0 24px}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:17px;margin:28px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+label{display:block;font-weight:600;margin:12px 0 4px}label small{font-weight:400;color:var(--muted)}
+input,select,textarea{width:100%;padding:8px;border:1px solid #c5cbd4;border-radius:6px;font:inherit}
+button,.btn{display:inline-block;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none}
+button.secondary{background:#3b4657}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:#e8ebf0}
+.pill.online,.pill.done,.pill.in-sync{background:#dcf2e4;color:var(--ok)}.pill.drift,.pill.running,.pill.queued{background:#fdf0d9;color:var(--warn)}
+.pill.unreachable,.pill.failed{background:#fbe2e0;color:var(--bad)}
+pre{background:#111821;color:#d7e0ea;padding:12px;border-radius:6px;overflow:auto;font-size:13px}
+.err{background:#fbe2e0;color:var(--bad);padding:10px 12px;border-radius:6px;margin-bottom:12px}
+.muted{color:var(--muted)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
