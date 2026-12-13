@@ -4,7 +4,10 @@ services:
     image: fortigate-manager:latest
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://fgtmgr:${POSTGRES_PASSWORD}@db:5432/fgtmgr
+      # The app builds its database URL from these, so any characters in the password are safe.
+      POSTGRES_HOST: db
+      POSTGRES_DB: fgtmgr
+      POSTGRES_USER: fgtmgr
     ports:
       - "${FGTMGR_PORT:-8000}:8000"
     depends_on:

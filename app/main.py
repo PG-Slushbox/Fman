@@ -1,10 +1,14 @@
+import logging
 import secrets
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -16,8 +20,37 @@ from .models import (AuditLog, ConfigSnapshot, Device, DeviceGroup, GlobalObject
                      OnboardingJob, User)
 from .services import onboarding, sync
 
+log = logging.getLogger("fgtmgr")
+
+
+def _wait_for_db(attempts: int = 30, delay: float = 2.0) -> None:
+    """Retry the first connection so a slow Postgres start doesn't kill the app, and explain failures."""
+    url = engine.url
+    for i in range(1, attempts + 1):
+        try:
+            with engine.connect() as conn:
+                conn.execute(text("select 1"))
+            return
+        except OperationalError as exc:
+            reason = str(exc.orig).strip().splitlines()[0] if exc.orig else str(exc)
+            log.warning("Database %s@%s:%s/%s not ready (%s/%s): %s", url.username, url.host, url.port,
+                        url.database, i, attempts, reason)
+            auth_failed = "password authentication failed" in reason
+            if i == attempts or auth_failed:  # a wrong password won't fix itself; say so right away
+                hint = ""
+                if auth_failed:
+                    hint = (" POSTGRES_PASSWORD does not match the one the database volume was created with. "
+                            "Put the original back, or reset with `docker compose down -v` (deletes all data).")
+                elif "resolve" in reason or "Name or service not known" in reason:
+                    hint = (f" Host '{url.host}' not found: start the app with `docker compose up`, "
+                            "which also starts the 'db' service, instead of running the app container alone.")
+                raise RuntimeError(f"Could not connect to the database: {reason}.{hint}") from exc
+            time.sleep(delay)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _wait_for_db()
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         if db.query(User).count() == 0:

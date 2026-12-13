@@ -7,9 +7,26 @@ def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _database_url() -> str:
+    """DATABASE_URL wins; else build a Postgres URL from POSTGRES_* (password escaped); else SQLite."""
+    if os.getenv("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    if os.getenv("POSTGRES_HOST"):
+        from sqlalchemy import URL
+        return URL.create(
+            "postgresql+psycopg",
+            username=os.getenv("POSTGRES_USER", "fgtmgr"),
+            password=os.getenv("POSTGRES_PASSWORD", ""),
+            host=os.environ["POSTGRES_HOST"],
+            port=int(os.getenv("POSTGRES_PORT", "5432")),
+            database=os.getenv("POSTGRES_DB", "fgtmgr"),
+        ).render_as_string(hide_password=False)
+    return "sqlite:///./fgtmgr.db"
+
+
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = field(default_factory=lambda: os.getenv("DATABASE_URL", "sqlite:///./fgtmgr.db"))
+    database_url: str = field(default_factory=_database_url)
     # Fernet key (urlsafe base64, 32 bytes) used to encrypt API tokens at rest.
     master_key: str = field(default_factory=lambda: os.getenv("FGTMGR_MASTER_KEY", ""))
     session_secret: str = field(default_factory=lambda: os.getenv("FGTMGR_SESSION_SECRET", ""))
