@@ -24,7 +24,8 @@ The admin login is created from `.env` only on the first start. To reset it late
 docker compose exec app python -m app.manage reset-password
 ```
 
-Put it behind an HTTPS reverse proxy for real use and keep `FGTMGR_SECURE_COOKIES=true`.
+Plain `http://<host-ip>:8000` works out of the box. For real use put it behind an HTTPS reverse proxy
+and set `FGTMGR_TRUSTED_PROXIES` to the proxy's IP; the login cookie is then marked Secure automatically.
 Back up `FGTMGR_MASTER_KEY`: without it the stored API tokens cannot be decrypted.
 
 FortiGate prerequisites: SSH and HTTPS admin access enabled on the interface the manager reaches, and an admin account that can create API users (a `super_admin` account).

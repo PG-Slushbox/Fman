@@ -73,9 +73,43 @@ app.add_middleware(
     SessionMiddleware,
     secret_key=settings.session_secret or secrets.token_urlsafe(32),
     same_site="strict",
-    https_only=settings.secure_cookies,
+    https_only=False,  # Secure flag is added per request by SecureCookieMiddleware below
     max_age=8 * 3600,
 )
+
+
+class SecureCookieMiddleware:
+    """Adds `Secure` to the session cookie when FGTMGR_SECURE_COOKIES says so.
+
+    In auto mode that is only for requests that came in over HTTPS, so a first start on plain
+    http://<lan-ip>:8000 can log in, and the same install behind HTTPS gets Secure cookies.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        mode = settings.secure_cookies
+        secure = mode == "true" or (mode == "auto" and scope.get("scheme") == "https")
+        if not secure:
+            return await self.app(scope, receive, send)
+
+        async def send_wrapper(message):
+            if message["type"] == "http.response.start":
+                headers = []
+                for k, v in message.get("headers", []):
+                    if k.lower() == b"set-cookie" and v.startswith(b"session=") and b"secure" not in v.lower():
+                        v += b"; secure"
+                    headers.append((k, v))
+                message["headers"] = headers
+            await send(message)
+
+        return await self.app(scope, receive, send_wrapper)
+
+
+app.add_middleware(SecureCookieMiddleware)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
@@ -108,7 +142,7 @@ def login_form(request: Request):
 
 def _cookie_warning(request: Request) -> str | None:
     """Secure cookies are never sent back over http://, so login would silently loop."""
-    if settings.secure_cookies and request.url.scheme == "http":
+    if settings.secure_cookies == "true" and request.url.scheme == "http":
         return ("This page was opened over http:// but FGTMGR_SECURE_COOKIES is true, so your browser "
                 "will not keep the login. Use HTTPS, or set FGTMGR_SECURE_COOKIES=false in .env and run "
                 "docker compose up -d.")

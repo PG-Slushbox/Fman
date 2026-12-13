@@ -8,6 +8,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_DB: fgtmgr
       POSTGRES_USER: fgtmgr
+      FORWARDED_ALLOW_IPS: ${FGTMGR_TRUSTED_PROXIES:-127.0.0.1}
     ports:
       - "${FGTMGR_PORT:-8000}:8000"
     depends_on:

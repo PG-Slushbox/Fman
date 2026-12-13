@@ -7,6 +7,15 @@ def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _cookie_mode(value: str) -> str:
+    v = value.strip().lower()
+    if v in {"1", "true", "yes", "on"}:
+        return "true"
+    if v in {"0", "false", "no", "off"}:
+        return "false"
+    return "auto"
+
+
 def _database_url() -> str:
     """DATABASE_URL wins; else build a Postgres URL from POSTGRES_* (password escaped); else SQLite."""
     if os.getenv("DATABASE_URL"):
@@ -37,7 +46,9 @@ class Settings:
     # Source IP the FortiGates see for this manager. Empty = auto-detect from the SSH session.
     trusthost: str = field(default_factory=lambda: os.getenv("FGTMGR_TRUSTHOST", ""))
     allow_unsupported: bool = field(default_factory=lambda: _bool("FGTMGR_ALLOW_UNSUPPORTED"))
-    secure_cookies: bool = field(default_factory=lambda: _bool("FGTMGR_SECURE_COOKIES", True))
+    # auto: mark the login cookie Secure only when the request arrived over HTTPS (directly, or via a
+    # trusted proxy's X-Forwarded-Proto). true: always Secure (login fails over http). false: never.
+    secure_cookies: str = field(default_factory=lambda: _cookie_mode(os.getenv("FGTMGR_SECURE_COOKIES", "auto")))
 
 
 settings = Settings()

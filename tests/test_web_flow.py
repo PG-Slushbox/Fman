@@ -90,6 +90,27 @@ def test_reset_password_cli(monkeypatch):
 
 def test_http_secure_cookie_warning(monkeypatch):
     from dataclasses import replace
-    monkeypatch.setattr(main, "settings", replace(main.settings, secure_cookies=True))
+    monkeypatch.setattr(main, "settings", replace(main.settings, secure_cookies="true"))
     with TestClient(main.app, base_url="http://testserver") as c:
         assert "FGTMGR_SECURE_COOKIES" in c.get("/login").text
+
+
+@pytest.mark.parametrize("base", ["http://192.168.230.10:8000", "http://localhost:8000"])
+def test_auto_cookies_login_over_http_lan_ip(base, monkeypatch):
+    """Default (auto) must let a first-time user log in over plain http on a LAN IP."""
+    from dataclasses import replace
+    monkeypatch.setattr(main, "settings", replace(main.settings, secure_cookies="auto"))
+    with TestClient(main.app, base_url=base) as c:
+        r = c.post("/login", data={"username": "admin", "password": "manager-pw"}, follow_redirects=False)
+        cookie = r.headers["set-cookie"].lower()
+        assert "secure" not in cookie and "samesite=strict" in cookie and "domain=" not in cookie
+        assert c.get("/", follow_redirects=False).status_code == 200
+
+
+def test_auto_cookies_secure_over_https(monkeypatch):
+    from dataclasses import replace
+    monkeypatch.setattr(main, "settings", replace(main.settings, secure_cookies="auto"))
+    with TestClient(main.app, base_url="https://fgtmgr.example") as c:
+        r = c.post("/login", data={"username": "admin", "password": "manager-pw"}, follow_redirects=False)
+        assert "; secure" in r.headers["set-cookie"].lower()
+        assert c.get("/", follow_redirects=False).status_code == 200
