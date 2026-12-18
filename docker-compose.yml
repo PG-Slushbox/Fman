@@ -1,0 +1,41 @@
+# FMan: FortiGate manager.
+#   docker compose up -d --build                     -> GUI on http://<host>:8000
+#   docker compose --profile sim up -d --build       -> also starts two simulated FortiGates
+# Nothing in .env is required. See README.md.
+services:
+  fman:
+    build: .
+    image: fman:latest
+    restart: unless-stopped
+    ports:
+      - "${FMAN_PORT:-8000}:8000"
+    environment:
+      FMAN_SECURE_COOKIES: "${FMAN_SECURE_COOKIES:-false}"
+      FMAN_DRIFT_INTERVAL_MIN: "${FMAN_DRIFT_INTERVAL_MIN:-15}"
+      FMAN_TRUSTHOST: "${FMAN_TRUSTHOST:-}"
+      FMAN_SESSION_HOURS: "${FMAN_SESSION_HOURS:-12}"
+    volumes:
+      - fman-data:/data
+
+  # Simulated FortiGates for trying the GUI without hardware (profile "sim" only).
+  # Onboard them with host fgt-sim-a / fgt-sim-b, SSH port 2222, HTTPS port 8443,
+  # user admin, password admin123.
+  fgt-sim-a:
+    profiles: ["sim"]
+    image: fman:latest
+    command: ["python", "-W", "ignore", "-m", "simulator.fakegate", "--model", "FortiGate-60F",
+              "--version", "7.6.1", "--hostname", "SIM-60F", "--https-port", "8443", "--ssh-port", "2222"]
+    healthcheck:
+      disable: true
+    depends_on: [fman]
+  fgt-sim-b:
+    profiles: ["sim"]
+    image: fman:latest
+    command: ["python", "-W", "ignore", "-m", "simulator.fakegate", "--model", "FortiGate-40F",
+              "--version", "7.4.4", "--hostname", "SIM-40F", "--https-port", "8443", "--ssh-port", "2222"]
+    healthcheck:
+      disable: true
+    depends_on: [fman]
+
+volumes:
+  fman-data:

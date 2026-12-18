@@ -1,0 +1,170 @@
+// Form fields and list columns for each managed table.
+// Field types: text, select, radio, picker (multi reference), ref (single reference),
+// intf (interfaces / roles), checks (space-separated words), json, secret, ro (read-only).
+import { h, chips, tag } from "./app.js";
+
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const AV_ACT = ["disable", "block", "monitor"];
+const en = ["enable", "disable"];
+
+export const FIELDS = {
+  address: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "type", label: "Type", type: "radio", options: ["ipmask", "iprange", "fqdn", "geography"],
+      labels: { ipmask: "Subnet", iprange: "IP Range", fqdn: "FQDN", geography: "Geography" }, def: "ipmask" },
+    { k: "subnet", label: "IP/Netmask", type: "text", hint: "e.g. 10.1.0.0/24 or 10.1.0.0 255.255.255.0", show: (d) => (d.type || "ipmask") === "ipmask" },
+    { k: "start-ip", label: "Start IP", type: "text", show: (d) => d.type === "iprange" },
+    { k: "end-ip", label: "End IP", type: "text", show: (d) => d.type === "iprange" },
+    { k: "fqdn", label: "FQDN", type: "text", show: (d) => d.type === "fqdn" },
+    { k: "country", label: "Country code", type: "text", hint: "Two-letter code, e.g. US", show: (d) => d.type === "geography" },
+    { k: "comment", label: "Comments", type: "text" },
+  ],
+  addrgrp: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "member", label: "Members", type: "picker", ref: "address" },
+    { k: "comment", label: "Comments", type: "text" },
+  ],
+  service: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "category", label: "Category", type: "text", def: "General" },
+    { k: "protocol", label: "Protocol type", type: "radio", options: ["TCP/UDP/SCTP", "ICMP", "IP"], def: "TCP/UDP/SCTP" },
+    { k: "tcp-portrange", label: "TCP ports", type: "text", hint: "e.g. 443 or 8000-8080 (dst[:src])", show: (d) => (d.protocol || "TCP/UDP/SCTP") === "TCP/UDP/SCTP" },
+    { k: "udp-portrange", label: "UDP ports", type: "text", show: (d) => (d.protocol || "TCP/UDP/SCTP") === "TCP/UDP/SCTP" },
+    { k: "sctp-portrange", label: "SCTP ports", type: "text", show: (d) => (d.protocol || "TCP/UDP/SCTP") === "TCP/UDP/SCTP" },
+    { k: "icmptype", label: "ICMP type", type: "text", show: (d) => d.protocol === "ICMP" },
+    { k: "icmpcode", label: "ICMP code", type: "text", show: (d) => d.protocol === "ICMP" },
+    { k: "protocol-number", label: "Protocol number", type: "text", show: (d) => d.protocol === "IP" },
+    { k: "comment", label: "Comments", type: "text" },
+  ],
+  servicegrp: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "member", label: "Members", type: "picker", ref: "service" },
+    { k: "comment", label: "Comments", type: "text" },
+  ],
+  schedule: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "day", label: "Days", type: "checks", options: DAYS },
+    { k: "start", label: "Start time", type: "text", hint: "HH:MM", def: "00:00" },
+    { k: "end", label: "End time", type: "text", hint: "HH:MM (00:00 = all day)", def: "00:00" },
+  ],
+  av: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "comment", label: "Comments", type: "text" },
+    { k: "feature-set", label: "Feature set", type: "radio", options: ["flow", "proxy"], labels: { flow: "Flow-based", proxy: "Proxy-based" }, def: "flow" },
+    { section: "Inspected protocols" },
+    ...["http", "ftp", "imap", "pop3", "smtp", "cifs"].map((p) => ({ k: `${p}.av-scan`, label: p.toUpperCase(), type: "radio", options: AV_ACT })),
+    { k: "__json", label: "Other settings (JSON)", type: "json", hint: "Any other antivirus/profile attributes, merged into the profile." },
+  ],
+  webfilter: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "comment", label: "Comments", type: "text" },
+    { k: "feature-set", label: "Feature set", type: "radio", options: ["flow", "proxy"], labels: { flow: "Flow-based", proxy: "Proxy-based" }, def: "flow" },
+    { k: "__json", label: "FortiGuard categories & options (JSON)", type: "json",
+      hint: 'e.g. {"ftgd-wf": {"filters": [{"id": 1, "category": 26, "action": "block"}]}}' },
+  ],
+  ips: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "comment", label: "Comments", type: "text" },
+    { k: "block-malicious-url", label: "Block malicious URLs", type: "radio", options: en, def: "disable" },
+    { k: "scan-botnet-connections", label: "Botnet C&C", type: "radio", options: AV_ACT, def: "disable" },
+    { k: "__json", label: "Signatures & filters (JSON)", type: "json",
+      hint: 'e.g. {"entries": [{"id": 1, "severity": "high critical", "action": "block"}]}' },
+  ],
+  appctrl: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "comment", label: "Comments", type: "text" },
+    { k: "other-application-action", label: "Other applications", type: "radio", options: ["pass", "block"], def: "pass" },
+    { k: "unknown-application-action", label: "Unknown applications", type: "radio", options: ["pass", "block"], def: "pass" },
+    { k: "__json", label: "Categories & overrides (JSON)", type: "json",
+      hint: 'e.g. {"entries": [{"id": 1, "category": [{"id": 6}], "action": "block"}]}' },
+  ],
+  policy: [
+    { k: "name", label: "Name", type: "text", required: true },
+    { k: "srcintf", label: "Incoming interface", type: "intf" },
+    { k: "dstintf", label: "Outgoing interface", type: "intf" },
+    { k: "srcaddr", label: "Source", type: "picker", ref: "address" },
+    { k: "dstaddr", label: "Destination", type: "picker", ref: "address" },
+    { k: "schedule", label: "Schedule", type: "ref", ref: "schedule", def: "always" },
+    { k: "service", label: "Service", type: "picker", ref: "service" },
+    { k: "action", label: "Action", type: "radio", options: ["accept", "deny"], labels: { accept: "ACCEPT", deny: "DENY" }, def: "accept" },
+    { k: "inspection-mode", label: "Inspection mode", type: "radio", options: ["flow", "proxy"], labels: { flow: "Flow-based", proxy: "Proxy-based" }, def: "flow" },
+    { section: "Firewall/Network options" },
+    { k: "nat", label: "NAT", type: "radio", options: en, def: "disable" },
+    { section: "Security profiles" },
+    { k: "utm-status", label: "Use security profiles", type: "radio", options: en, def: "disable" },
+    { k: "av-profile", label: "AntiVirus", type: "ref", ref: "av", optional: true, show: (d) => d["utm-status"] === "enable" },
+    { k: "webfilter-profile", label: "Web Filter", type: "ref", ref: "webfilter", optional: true, show: (d) => d["utm-status"] === "enable" },
+    { k: "ips-sensor", label: "IPS", type: "ref", ref: "ips", optional: true, show: (d) => d["utm-status"] === "enable" },
+    { k: "application-list", label: "Application Control", type: "ref", ref: "appctrl", optional: true, show: (d) => d["utm-status"] === "enable" },
+    { k: "ssl-ssh-profile", label: "SSL inspection profile", type: "text", hint: "e.g. certificate-inspection (must exist on the firewall)", show: (d) => d["utm-status"] === "enable" },
+    { section: "Logging options" },
+    { k: "logtraffic", label: "Log allowed traffic", type: "radio", options: ["utm", "all", "disable"], labels: { utm: "Security events", all: "All sessions", disable: "Off" }, def: "utm" },
+    { k: "comments", label: "Comments", type: "text" },
+    { k: "status", label: "Enable this policy", type: "radio", options: en, def: "enable" },
+  ],
+  interface: [
+    { k: "name", label: "Name", type: "ro" },
+    { k: "type", label: "Type", type: "ro" },
+    { k: "role", label: "Role", type: "ro" },
+    { k: "mode", label: "Addressing mode", type: "ro", hint: "Changing DHCP/static mode is not managed yet." },
+    { k: "alias", label: "Alias", type: "text" },
+    { k: "ip", label: "IP/Netmask", type: "text", hint: "e.g. 192.168.1.99/24", show: (d) => d.mode !== "dhcp" && d.mode !== "pppoe" },
+    { k: "allowaccess", label: "Administrative access", type: "checks", options: ["ping", "https", "ssh", "http", "snmp", "fgfm", "radius-acct", "ftm", "speed-test"] },
+    { k: "description", label: "Comments", type: "text" },
+    { k: "status", label: "Status", type: "radio", options: ["up", "down"], def: "up" },
+  ],
+  dns: [
+    { k: "primary", label: "Primary DNS server", type: "text" },
+    { k: "secondary", label: "Secondary DNS server", type: "text" },
+    { k: "protocol", label: "DNS protocols", type: "checks", options: ["cleartext", "dot", "doh", "doq", "doh3"],
+      hint: "DNS over QUIC (doq) and HTTP/3 (doh3) need FortiOS 7.4.1 or later." },
+    { k: "server-hostname", label: "Server hostname (DoT/DoH)", type: "json", hint: 'e.g. [{"hostname": "dns.example.com"}]' },
+  ],
+  admin: [
+    { k: "name", label: "User name", type: "text", required: true },
+    { k: "accprofile", label: "Administrator profile", type: "select", options: ["super_admin", "prof_admin"], def: "prof_admin", free: true },
+    { k: "password", label: "Password", type: "secret", hint: "Write-only: sent once at the next commit, never stored afterwards." },
+    { k: "trusthost1", label: "Trusted host 1", type: "text", hint: "e.g. 10.0.0.0/24 (empty = any)" },
+    { k: "trusthost2", label: "Trusted host 2", type: "text" },
+    { k: "trusthost3", label: "Trusted host 3", type: "text" },
+    { k: "comments", label: "Comments", type: "text" },
+  ],
+};
+
+const nm = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+const prof = (d) => ["av-profile", "webfilter-profile", "ips-sensor", "application-list"]
+  .filter((k) => d[k]).map((k) => h("span", { class: "chip", title: k }, d[k]));
+
+export const COLS = {
+  address: [["Name", (o) => o.name], ["Type", (o) => o.data.type || "ipmask"],
+    ["Details", (o) => o.data.subnet || o.data.fqdn || (o.data["start-ip"] ? `${o.data["start-ip"]} - ${o.data["end-ip"]}` : o.data.country || "")],
+    ["Comments", (o) => o.data.comment || ""]],
+  addrgrp: [["Name", (o) => o.name], ["Members", (o) => chips(o.data.member)], ["Comments", (o) => o.data.comment || ""]],
+  service: [["Name", (o) => o.name], ["Category", (o) => o.data.category || ""], ["Protocol", (o) => o.data.protocol || ""],
+    ["Details", (o) => [o.data["tcp-portrange"] && `TCP/${o.data["tcp-portrange"]}`, o.data["udp-portrange"] && `UDP/${o.data["udp-portrange"]}`,
+      o.data.icmptype && `ICMP type ${o.data.icmptype}`].filter(Boolean).join(" ")]],
+  servicegrp: [["Name", (o) => o.name], ["Members", (o) => chips(o.data.member)], ["Comments", (o) => o.data.comment || ""]],
+  schedule: [["Name", (o) => o.name], ["Days", (o) => o.data.day || ""], ["Start", (o) => o.data.start || ""], ["End", (o) => o.data.end || ""]],
+  av: [["Name", (o) => o.name], ["Feature set", (o) => o.data["feature-set"] || ""], ["Comments", (o) => o.data.comment || ""]],
+  webfilter: [["Name", (o) => o.name], ["Feature set", (o) => o.data["feature-set"] || ""], ["Comments", (o) => o.data.comment || ""]],
+  ips: [["Name", (o) => o.name], ["Entries", (o) => (o.data.entries || []).length], ["Comments", (o) => o.data.comment || ""]],
+  appctrl: [["Name", (o) => o.name], ["Entries", (o) => (o.data.entries || []).length], ["Comments", (o) => o.data.comment || ""]],
+  policy: [["Name", (o) => h("span", {}, o.data.status === "disable" ? h("span", { class: "muted" }, "⊘ ") : null, o.name)],
+    ["From", (o) => chips(o.data.srcintf)], ["To", (o) => chips(o.data.dstintf)],
+    ["Source", (o) => chips(o.data.srcaddr)], ["Destination", (o) => chips(o.data.dstaddr)],
+    ["Schedule", (o) => o.data.schedule || ""], ["Service", (o) => chips(o.data.service)],
+    ["Action", (o) => h("span", { class: "action-" + (o.data.action || "accept") }, (o.data.action || "accept").toUpperCase())],
+    ["NAT", (o) => (o.data.nat === "enable" ? "Enabled" : "Disabled")],
+    ["Security profiles", (o) => prof(o.data)], ["Log", (o) => o.data.logtraffic || ""]],
+  interface: [["Name", (o) => h("b", {}, o.name)], ["Alias", (o) => o.data.alias || ""], ["Type", (o) => o.data.type || ""],
+    ["Role", (o) => o.data.role || ""], ["IP/Netmask", (o) => (o.data.mode === "dhcp" ? "DHCP" : o.data.ip || "")],
+    ["Administrative access", (o) => chips((o.data.allowaccess || "").split(" ").filter(Boolean))],
+    ["Status", (o) => h("span", {}, h("span", { class: "dot " + (o.data.status === "down" ? "bad" : "ok") }), o.data.status || "up")]],
+  dns: [["Primary", (o) => o.data.primary || ""], ["Secondary", (o) => o.data.secondary || ""], ["Protocols", (o) => o.data.protocol || ""]],
+  admin: [["Name", (o) => o.name], ["Profile", (o) => o.data.accprofile || ""],
+    ["Trusted hosts", (o) => chips(["trusthost1", "trusthost2", "trusthost3"].map((k) => o.data[k]).filter((v) => v && !v.startsWith("0.0.0.0")))],
+    ["Comments", (o) => o.data.comments || ""]],
+};
+
+export const TABLE_ROUTES = Object.keys(FIELDS);
+export { nm, tag };
