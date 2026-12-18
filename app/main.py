@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
@@ -72,6 +73,30 @@ async def security_headers(request, call_next):
     return resp
 
 
+def _asset_version() -> str:
+    """Hash of the GUI files, so browsers fetch new CSS/JS after an upgrade."""
+    h = hashlib.sha256()
+    for f in sorted(STATIC.rglob("*")):
+        if f.is_file():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+ASSET_VERSION = _asset_version()
+INDEX_HTML = (STATIC / "index.html").read_text().replace(
+    "/static/app.css", f"/static/app.css?v={ASSET_VERSION}").replace(
+    "/static/js/app.js", f"/static/js/app.js?v={ASSET_VERSION}")
+
+
+@app.middleware("http")
+async def no_stale_assets(request, call_next):
+    resp = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        # Always revalidate (ETag), so an upgrade never leaves an old stylesheet or script in use.
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
 @app.get("/{path:path}", include_in_schema=False)
 def spa(path: str):
-    return FileResponse(STATIC / "index.html")
+    return HTMLResponse(INDEX_HTML, headers={"Cache-Control": "no-store"})

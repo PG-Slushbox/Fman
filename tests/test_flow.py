@@ -214,3 +214,11 @@ def test_env_values_tolerate_quotes(monkeypatch):
     assert _env("FMAN_X") == "p$ss#1"
     monkeypatch.setenv("FMAN_X", '"abc"')
     assert _env("FMAN_X") == "abc"
+
+
+def test_gui_assets_are_versioned_and_revalidated(client):
+    html = client.get("/").text
+    assert "/static/app.css?v=" in html and "/static/js/app.js?v=" in html
+    r = client.get("/static/app.css")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    assert ".sidebar" in r.text
