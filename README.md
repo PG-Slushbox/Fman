@@ -120,6 +120,18 @@ Suggested first run, on a lab or low-risk unit:
 5. Make one small change (e.g. an address object), commit it, and check it on the
    firewall.
 
+If onboarding fails:
+
+- *"no CLI prompt … after 60s"*: the FortiGate is slow to log in or answer. Raise
+  `FMAN_SSH_TIMEOUT` (login and first prompt) or `FMAN_SSH_COMMAND_TIMEOUT` (each
+  command) in `.env`, then `docker compose up -d`.
+- *"SSH login failed"*: wrong user or password, or the account isn't allowed SSH
+  from the manager's IP (check the admin's trusted hosts on the FortiGate).
+- *"SSH worked but HTTPS port … is not reachable"*: HTTPS admin access is off on that
+  interface, or the admin port isn't 443 (set it under *Advanced*).
+- Running onboarding again on the same FortiGate is safe. It reuses the `fman-api`
+  admin, resets its trusted host and issues a new token (the old one stops working).
+
 Known gaps to verify on hardware: the exact SSH prompt and paging behaviour, the
 `ha-checksums` output on a standalone unit, policy move ordering, and whether FortiOS
 7.6 still supports the 60E (I could not confirm it from the release notes).

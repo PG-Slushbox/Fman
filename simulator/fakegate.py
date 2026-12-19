@@ -76,10 +76,12 @@ def _with_qkey(obj):
 
 class FakeGate:
     def __init__(self, model="FortiGate-60F", version="7.4.4", hostname="FGT-SIM", serial=None,
-                 admin_user="admin", admin_password="admin123", build="2662"):
+                 admin_user="admin", admin_password="admin123", build="2662", login_delay=0.0,
+                 banner=False):
         self.model, self.version, self.hostname, self.build = model, version, hostname, build
         self.serial = serial or "FGT60FTK" + secrets.token_hex(4).upper()
         self.admin_user, self.admin_password = admin_user, admin_password
+        self.login_delay, self.banner = login_delay, banner
         self.tokens: dict[str, str] = {}
         self.requests: list[tuple[str, str]] = []
         self.peer_ip = "192.0.2.10"
@@ -314,6 +316,8 @@ class FakeGate:
                 if c.startswith("api-user:"):
                     self.find("system/api-user", c[9:])["trusthost"].append(line.split()[2])
             return ""
+        if line == "purge":
+            return "\x00CONFIRM"
         if line in ("end", "next"):
             if ctx:
                 ctx.pop()
@@ -340,10 +344,29 @@ class FakeGate:
         async def handle(process: asyncssh.SSHServerProcess):
             peer = process.get_extra_info("peername")[0]
             ctx: list[str] = []
+            if gate.login_delay:
+                await asyncio.sleep(gate.login_delay)
+            if gate.banner:
+                process.stdout.write("Authorized use only.\r\n(Press 'a' to accept):")
+                while (await process.stdin.read(1)) != "a":
+                    pass
+                process.stdout.write("\r\n")
             process.stdout.write(f"{gate.hostname} # ")
             try:
                 async for line in process.stdin:
                     out = gate.cli(line, ctx, peer)
+                    if out == "\x00CONFIRM":
+                        process.stdout.write("purge\r\nThis operation will clear all table!\r\n"
+                                             "Do you want to continue? (y/n)")
+                        answer = (await process.stdin.readline()).strip()
+                        process.stdout.write(answer + "\r\n")
+                        if answer == "y":
+                            for c in ctx:
+                                if c.startswith("api-user:"):
+                                    gate.find("system/api-user", c[9:])["trusthost"] = []
+                        prompt = f"{gate.hostname} ({ctx[-1].split(':')[0].split()[-1]}) # " if ctx else f"{gate.hostname} # "
+                        process.stdout.write(prompt)
+                        continue
                     if line.strip() == "exit":
                         break
                     process.stdout.write(line.rstrip("\n") + "\r\n" + out.replace("\n", "\r\n"))

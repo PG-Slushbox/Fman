@@ -39,6 +39,8 @@ class Settings:
     api_user: str
     verify_tls: bool
     session_hours: int
+    ssh_timeout: float
+    ssh_command_timeout: float
 
 
 def _load_secret(data_dir: Path) -> str:
@@ -71,6 +73,8 @@ def load_settings() -> Settings:
         api_user=_env("FMAN_API_USER", "fman-api"),
         verify_tls=_bool("FMAN_VERIFY_TLS", False),
         session_hours=int(_env("FMAN_SESSION_HOURS", "12") or 12),
+        ssh_timeout=float(_env("FMAN_SSH_TIMEOUT", "60") or 60),
+        ssh_command_timeout=float(_env("FMAN_SSH_COMMAND_TIMEOUT", "30") or 30),
     )
 
 

@@ -177,7 +177,8 @@ async def onboard_device(body: OnboardBody, user: User = Depends(current_user), 
     try:
         res = await onboard(body.host.strip(), body.ssh_port, body.username, body.password,
                             api_user=settings.api_user, trusthost=body.trusthost.strip() or settings.trusthost,
-                            vdom=body.vdom or "root")
+                            vdom=body.vdom.strip() or "root", timeout=settings.ssh_timeout,
+                            command_timeout=settings.ssh_command_timeout)
     except OnboardError as exc:
         raise HTTPException(400, f"Onboarding failed: {exc}") from exc
     fingerprint = ""

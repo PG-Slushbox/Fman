@@ -13,6 +13,11 @@ from dataclasses import dataclass
 import asyncssh
 
 PROMPT = re.compile(r"(?m)^[^\r\n]*?[#$] ?$")
+CONFIRM = re.compile(r"\(y/n\)\s*$", re.I)
+BANNER_ACCEPT = re.compile(r"\(Press 'a' to accept\)|Press 'a' to accept", re.I)
+# Commands whose "Do you want to continue? (y/n)" question onboarding answers "y".
+# "purge" here only ever runs inside the fman-api user's own trusthost table.
+CONFIRM_OK = ("purge",)
 ERROR_MARKERS = ("Command fail", "command parse error", "Unknown action", "entry not found",
                  "Permission denied", "value parse error")
 
@@ -63,18 +68,24 @@ def parse_admin_sessions(text: str, username: str) -> str:
 
 
 class CLI:
-    def __init__(self, proc):
+    def __init__(self, proc, timeout: float = 30):
         self.proc = proc
+        self.timeout = timeout
         self.transcript = []
 
-    async def read_prompt(self, timeout: float = 20) -> str:
+    async def read_prompt(self, timeout: float | None = None, on_confirm: str | None = None) -> str:
+        """Read until the CLI prompt. A (y/n) question is answered with on_confirm;
+        without one it is answered "n" (nothing changes) and onboarding stops."""
+        timeout = timeout or self.timeout
         buf = ""
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout
         while True:
             remaining = deadline - loop.time()
             if remaining <= 0:
-                raise OnboardError("timed out waiting for the FortiGate CLI prompt. Last output: " + buf[-300:])
+                raise OnboardError(f"no CLI prompt from the FortiGate after {timeout:.0f}s. Last output: "
+                                   + (buf.strip()[-300:] or "(nothing)")
+                                   + ". If the FortiGate is just slow, raise FMAN_SSH_TIMEOUT / FMAN_SSH_COMMAND_TIMEOUT.")
             try:
                 chunk = await asyncio.wait_for(self.proc.stdout.read(4096), remaining)
             except asyncio.TimeoutError:
@@ -85,13 +96,27 @@ class CLI:
             if "--More--" in buf[-20:]:
                 self.proc.stdin.write(" ")
                 continue
+            if BANNER_ACCEPT.search(buf[-80:]):  # post-login disclaimer banner
+                self.proc.stdin.write("a")
+                buf = buf.replace("Press 'a' to accept", "")
+                continue
+            if CONFIRM.search(buf[-60:].rstrip()):
+                if on_confirm:
+                    self.proc.stdin.write(on_confirm + "\n")
+                    self.transcript.append(buf)
+                    buf = ""
+                    on_confirm = None  # answer once
+                    continue
+                self.proc.stdin.write("n\n")
+                raise OnboardError("the FortiGate asked an unexpected question, answered no: " + buf.strip()[-300:])
             if PROMPT.search(buf.rstrip("\r\n ") + " ") or buf.rstrip().endswith(("#", "$")):
                 self.transcript.append(buf)
                 return buf
 
     async def run(self, line: str, check: bool = True) -> str:
         self.proc.stdin.write(line + "\n")
-        out = await self.read_prompt()
+        confirm = "y" if line.strip() in CONFIRM_OK else None
+        out = await self.read_prompt(on_confirm=confirm)
         if check and any(mark.lower() in out.lower() for mark in ERROR_MARKERS):
             raise OnboardError(f"FortiGate rejected `{line.strip()}`: {out.strip()[-300:]}")
         return out
@@ -116,7 +141,10 @@ def provision_commands(api_user: str, trusthost: str, vdom: str) -> list[str]:
 
 
 async def onboard(host: str, port: int, username: str, password: str, *, api_user: str,
-                  trusthost: str = "", vdom: str = "root", timeout: float = 20) -> OnboardResult:
+                  trusthost: str = "", vdom: str = "root", timeout: float = 60,
+                  command_timeout: float = 30) -> OnboardResult:
+    """timeout covers connecting, logging in and the first prompt (some FortiGates
+    pause for a long time at login); command_timeout covers each later command."""
     try:
         conn = await asyncio.wait_for(
             asyncssh.connect(host, port=port, username=username, password=password, known_hosts=None,
@@ -131,7 +159,7 @@ async def onboard(host: str, port: int, username: str, password: str, *, api_use
         host_key = conn.get_server_host_key()
         host_key_txt = host_key.export_public_key().decode().strip() if host_key else ""
         proc = await conn.create_process(term_type="vt100", term_size=(200, 50), encoding="utf-8")
-        cli = CLI(proc)
+        cli = CLI(proc, timeout=command_timeout)
         await cli.read_prompt(timeout)
         await cli.run("config system console", check=False)
         await cli.run("set output standard", check=False)

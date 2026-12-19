@@ -222,3 +222,53 @@ def test_gui_assets_are_versioned_and_revalidated(client):
     r = client.get("/static/app.css")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
     assert ".sidebar" in r.text
+
+
+def test_onboard_answers_purge_confirmation_and_reruns(client, gates):
+    rg = gates()
+    onboard(client, rg, "fw1")
+    first = rg.gate.find("system/api-user", "fman-api")
+    assert first["trusthost"] == ["127.0.0.1"]
+    # running onboarding again on the same FortiGate (fman-api already exists) works
+    # and leaves exactly one trusted host and one valid token
+    client.delete(f"/api/devices/{client.get('/api/devices').json()[0]['id']}")
+    onboard(client, rg, "fw1-again")
+    assert rg.gate.find("system/api-user", "fman-api")["trusthost"] == ["127.0.0.1"]
+    assert len(rg.gate.tokens) == 1
+
+
+def test_onboard_slow_login_and_banner(client, gates):
+    rg = gates(login_delay=3, banner=True)
+    d = onboard(client, rg, "slow")["device"]
+    assert d["status"] == "online"
+
+
+def test_unexpected_question_is_refused():
+    import asyncio
+
+    from app.fortios.ssh import CLI, OnboardError
+
+    class Out:
+        def __init__(self):
+            self.chunks = ["something\r\nDo you want to continue? (y/n)"]
+
+        async def read(self, n):
+            return self.chunks.pop(0) if self.chunks else ""
+
+    class In:
+        def __init__(self):
+            self.sent = []
+
+        def write(self, s):
+            self.sent.append(s)
+
+    class Proc:
+        stdout, stdin = Out(), In()
+
+    cli = CLI(Proc(), timeout=2)
+    try:
+        asyncio.run(cli.run("execute something"))
+        raise AssertionError("should have refused")
+    except OnboardError as exc:
+        assert "unexpected question" in str(exc)
+    assert Proc.stdin.sent[-1] == "n\n"

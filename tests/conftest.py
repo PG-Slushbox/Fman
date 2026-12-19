@@ -33,8 +33,8 @@ def free_port() -> int:
 def gates():
     started = []
 
-    def make(model="FortiGate-60F", version="7.4.4", hostname=None):
-        g = FakeGate(model=model, version=version, hostname=hostname or f"FGT-{len(started) + 1}")
+    def make(model="FortiGate-60F", version="7.4.4", hostname=None, **kw):
+        g = FakeGate(model=model, version=version, hostname=hostname or f"FGT-{len(started) + 1}", **kw)
         rg = RunningGate(g, free_port(), free_port()).start()
         started.append(rg)
         return rg
