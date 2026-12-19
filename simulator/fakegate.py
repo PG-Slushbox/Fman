@@ -357,7 +357,7 @@ class FakeGate:
                     out = gate.cli(line, ctx, peer)
                     if out == "\x00CONFIRM":
                         process.stdout.write("purge\r\nThis operation will clear all table!\r\n"
-                                             "Do you want to continue? (y/n)")
+                                             "Do you want to continue? (y/n) \x1b[K")
                         answer = (await process.stdin.readline()).strip()
                         process.stdout.write(answer + "\r\n")
                         if answer == "y":

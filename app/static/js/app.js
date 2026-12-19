@@ -202,7 +202,7 @@ function renderShell() {
         shellEl.classList.toggle("collapsed");
         localStorage.setItem("fman.collapsed", shellEl.classList.contains("collapsed") ? "1" : "0");
       } }, "☰"),
-      h("div", { class: "brand" }, h("span", { class: "logo" }, "F"), "FMan", h("small", {}, "FortiGate Manager")),
+      h("div", { class: "brand" }, h("span", { class: "logo" }, "F"), "FMan", h("small", { title: "FMan version" }, `v${state.meta.version}`)),
       scopeSelect(),
       h("div", { class: "spacer" }),
       h("button", { class: "commit-btn" + (state.pending ? "" : " idle"), title: "Review and push staged changes",

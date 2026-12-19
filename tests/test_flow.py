@@ -272,3 +272,28 @@ def test_unexpected_question_is_refused():
     except OnboardError as exc:
         assert "unexpected question" in str(exc)
     assert Proc.stdin.sent[-1] == "n\n"
+
+
+def test_confirm_detected_through_ansi_and_split_reads():
+    import asyncio
+
+    from app.fortios.ssh import CLI
+
+    class Out:
+        chunks = ["purge\r\nThis operation will clear all table!\r\nDo you want to cont", "inue? (y/n)\x1b[K ",
+                  "\r\nFGT (trusthost) # "]
+
+        async def read(self, n):
+            return self.chunks.pop(0) if self.chunks else ""
+
+    class In:
+        sent = []
+
+        def write(self, s):
+            self.sent.append(s)
+
+    class Proc:
+        stdout, stdin = Out(), In()
+
+    asyncio.run(CLI(Proc(), timeout=2).run("purge"))
+    assert "y\n" in Proc.stdin.sent

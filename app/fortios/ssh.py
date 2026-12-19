@@ -10,10 +10,13 @@ import ipaddress
 import re
 from dataclasses import dataclass
 
+from .. import __version__
+
 import asyncssh
 
 PROMPT = re.compile(r"(?m)^[^\r\n]*?[#$] ?$")
-CONFIRM = re.compile(r"\(y/n\)\s*$", re.I)
+CONFIRM = re.compile(r"\(\s*y\s*/\s*n\s*\)\s*[:?]?\s*$", re.I)
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[()][A-Za-z0-9]|[\x00-\x08\x0b\x0c\x0e-\x1f]")
 BANNER_ACCEPT = re.compile(r"\(Press 'a' to accept\)|Press 'a' to accept", re.I)
 # Commands whose "Do you want to continue? (y/n)" question onboarding answers "y".
 # "purge" here only ever runs inside the fman-api user's own trusthost table.
@@ -83,7 +86,7 @@ class CLI:
         while True:
             remaining = deadline - loop.time()
             if remaining <= 0:
-                raise OnboardError(f"no CLI prompt from the FortiGate after {timeout:.0f}s. Last output: "
+                raise OnboardError(f"[FMan {__version__}] no CLI prompt from the FortiGate after {timeout:.0f}s. Last output: "
                                    + (buf.strip()[-300:] or "(nothing)")
                                    + ". If the FortiGate is just slow, raise FMAN_SSH_TIMEOUT / FMAN_SSH_COMMAND_TIMEOUT.")
             try:
@@ -92,7 +95,7 @@ class CLI:
                 continue
             if not chunk:
                 raise OnboardError("SSH session closed by the FortiGate. Last output: " + buf[-300:])
-            buf += chunk
+            buf += ANSI.sub("", chunk).replace("\r", "")
             if "--More--" in buf[-20:]:
                 self.proc.stdin.write(" ")
                 continue
@@ -100,7 +103,7 @@ class CLI:
                 self.proc.stdin.write("a")
                 buf = buf.replace("Press 'a' to accept", "")
                 continue
-            if CONFIRM.search(buf[-60:].rstrip()):
+            if CONFIRM.search(buf[-120:]):
                 if on_confirm:
                     self.proc.stdin.write(on_confirm + "\n")
                     self.transcript.append(buf)
@@ -108,7 +111,7 @@ class CLI:
                     on_confirm = None  # answer once
                     continue
                 self.proc.stdin.write("n\n")
-                raise OnboardError("the FortiGate asked an unexpected question, answered no: " + buf.strip()[-300:])
+                raise OnboardError(f"[FMan {__version__}] the FortiGate asked an unexpected question, answered no: " + buf.strip()[-300:])
             if PROMPT.search(buf.rstrip("\r\n ") + " ") or buf.rstrip().endswith(("#", "$")):
                 self.transcript.append(buf)
                 return buf

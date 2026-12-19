@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from . import __version__
 from .auth import COOKIE, current_user, make_session, read_session
 from .config import settings
 from .db import (AuditLog, CommitLog, ConfigObject, Deployment, Device, DriftItem, Group, User, get_db)
@@ -112,6 +113,7 @@ def meta(user: User = Depends(current_user)):
                         for (t, a, v), f in caps.FIELD_VALUE_GATES.items()],
         "menu_gates": caps.MENU_GATES,
         "user": {"username": user.username, "role": user.role},
+        "version": __version__,
     }
 
 
