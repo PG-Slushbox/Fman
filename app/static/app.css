@@ -25,8 +25,11 @@ a { color: var(--info); text-decoration: none; cursor: pointer; }
 .scope { display: flex; align-items: center; gap: 6px; background: #223140; border: 1px solid #33475a;
   border-radius: 4px; padding: 2px 6px; }
 .scope label { color: #8aa0b1; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
-.scope select { background: transparent; border: 0; color: #fff; padding: 4px; min-width: 220px; outline: none; }
-.scope select option, .scope select optgroup { color: #1d2730; }
+.scope select { background-color: #223140; border: 0; color: #fff; padding: 4px; min-width: 220px; outline: none; }
+/* Firefox draws the open list with the menu's own colours, so give the list explicit
+   light colours; otherwise entries are dark-on-dark and look missing. */
+.scope select option, .scope select optgroup { background-color: #ffffff; color: #1d2730; }
+.scope select optgroup { font-weight: 600; font-style: normal; }
 .topbar .spacer { flex: 1; }
 .commit-btn { background: var(--accent); border: 0; color: #fff; border-radius: 4px; padding: 6px 14px;
   font-weight: 600; cursor: pointer; display: flex; gap: 8px; align-items: center; }
